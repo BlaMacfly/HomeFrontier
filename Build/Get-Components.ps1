@@ -56,6 +56,17 @@ try {
 } finally { $in.Dispose() }
 Write-Host "Traductions $($manifest.components.'translation-fr'.tag) installées dans $locDir"
 
+# Traductions communautaires en attente de validation (GPL-3.0) : CSV copiés tels quels, appliqués avant le paquet.
+$pending = $manifest.components.'translation-fr-communaute'
+$pendingDir = Join-Path $locDir 'translations-fr-communaute'
+foreach ($f in $pending.files) {
+    $csv = Get-Verified $f
+    $dest = Join-Path $pendingDir ($f.path -replace '/', '\')
+    New-Item -ItemType Directory -Force (Split-Path -Parent $dest) | Out-Null
+    Copy-Item $csv $dest -Force
+}
+Write-Host "Traductions communautaires en attente ($($pending.files.Count) fichier(s)) installées dans $pendingDir"
+
 # Traductions des quêtes du serveur (versionnées dans ce dépôt).
 $questTsv = Join-Path (Split-Path -Parent $PSScriptRoot) 'Localization\quetes-fr.tsv'
 $questDest = Join-Path $locDir 'quetes-fr.tsv'

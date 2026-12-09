@@ -34,6 +34,31 @@
       "sha256": "5748d5a128112a7f070a2413586f85cae5ab8cba106fb71881a9552c0b3d88a9",
       "license": "GPL-3.0"
     },
+    "translation-fr-communaute": {
+      "role": "traductions françaises proposées par Oreloth (MHFrontier-Translation, propositions n° 20 et 21, pas encore fusionnées) : corne de chasse (guide, tutoriel) et 175 noms d'objets ; copiées dans Localization/translations-fr-communaute/, appliquées avant le paquet officiel ; à retirer quand une version du paquet les contiendra",
+      "repo": "https://github.com/Oreloth/MHFrontier-Translation",
+      "pull_requests": ["https://github.com/Mogapedia/MHFrontier-Translation/pull/20", "https://github.com/Mogapedia/MHFrontier-Translation/pull/21"],
+      "commit": "9f3f5abe7745bef27ca1e381e11e4859ed042006",
+      "base": "3b20de8af75cb3e9cd941a2d0e101930a0672c58",
+      "license": "GPL-3.0",
+      "files": [
+        {
+          "path": "dat/items/name.csv",
+          "url": "https://raw.githubusercontent.com/Oreloth/MHFrontier-Translation/9f3f5abe7745bef27ca1e381e11e4859ed042006/translations/fr/dat/items/name.csv",
+          "sha256": "89c07e843b431b0b8b8ac8a281a5910e67a61cb12f4b33cbaec2f24cbe5bd1a8"
+        },
+        {
+          "path": "dat/hunting_horn/guide.csv",
+          "url": "https://raw.githubusercontent.com/Oreloth/MHFrontier-Translation/9f3f5abe7745bef27ca1e381e11e4859ed042006/translations/fr/dat/hunting_horn/guide.csv",
+          "sha256": "d345225151d54e3b530bd2805239c8e45cf3b7c0ed4aa7340e06be26ebf26f14"
+        },
+        {
+          "path": "dat/hunting_horn/tutorial.csv",
+          "url": "https://raw.githubusercontent.com/Oreloth/MHFrontier-Translation/9f3f5abe7745bef27ca1e381e11e4859ed042006/translations/fr/dat/hunting_horn/tutorial.csv",
+          "sha256": "f008be04fea9ec5d53558fc03f05ec83c551a6ca8053c4d44a142d80dc3e4cd7"
+        }
+      ]
+    },
     "translation-fr-source": {
       "role": "sources CSV complètes du dictionnaire français MHFrontier-Translation ; outil hors ligne d'auto-traduction, jamais intégrées à l'exécutable",
       "repo": "https://github.com/Mogapedia/MHFrontier-Translation",

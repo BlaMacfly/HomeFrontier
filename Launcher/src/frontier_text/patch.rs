@@ -250,12 +250,15 @@ pub fn apply_translations(
     compress: bool,
     encrypt: bool,
 ) -> Result<(Vec<ApplyResult>, Vec<String>)> {
-    apply_translations_with_fallback(json_path, None, lang, game_dir, compress, encrypt)
+    apply_translations_with_fallback(json_path, None, None, lang, game_dir, compress, encrypt)
 }
 
 /// Apply generated translations only where the primary, reviewed payload has no translation.
+/// HomeFrontier : `overrides` (sections → entrées `index`/`target`) passe avant le paquet principal, à index égal ;
+/// c'est la couche des contributions communautaires pas encore publiées dans une version du paquet.
 pub fn apply_translations_with_fallback(
     json_path: &Path,
+    overrides: Option<&serde_json::Map<String, serde_json::Value>>,
     fallback_json_path: Option<&Path>,
     lang: &str,
     game_dir: &Path,
@@ -267,6 +270,24 @@ pub fn apply_translations_with_fallback(
         .with_context(|| format!("failed to read {}", json_path.display()))?;
     let mut root: serde_json::Value =
         serde_json::from_str(&json_data).context("failed to parse translation JSON")?;
+
+    if let Some(overrides) = overrides {
+        let primary_lang = root.get_mut(lang).and_then(|v| v.as_object_mut())
+            .ok_or_else(|| anyhow::anyhow!("language '{}' not found in translation JSON", lang))?;
+        for (xpath, entries) in overrides {
+            let primary_entries = primary_lang.entry(xpath.clone())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+                .as_array_mut()
+                .ok_or_else(|| anyhow::anyhow!("translation section '{}' is not an array", xpath))?;
+            for entry in entries.as_array().into_iter().flatten() {
+                let Some(i) = entry_index(entry) else { continue };
+                match primary_entries.iter_mut().find(|p| entry_index(p) == Some(i)) {
+                    Some(existing) => existing["target"] = entry["target"].clone(),
+                    None => primary_entries.push(entry.clone()),
+                }
+            }
+        }
+    }
 
     if let Some(fallback_path) = fallback_json_path.filter(|p| p.is_file()) {
         let data = std::fs::read_to_string(fallback_path)

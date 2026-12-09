@@ -446,6 +446,9 @@ impl Orchestrator {
                 if !applied.skipped.is_empty() {
                     self.log(format!("  Sections pas encore prises en charge (restent en anglais) : {}", applied.skipped.join(", ")));
                 }
+                if applied.community > 0 {
+                    self.log(format!("  dont {} traduction(s) communautaire(s) en attente de validation (Localization/translations-fr-communaute)", applied.community));
+                }
                 self.log(format!("Traduction appliquée : {total} chaîne(s) dans {} fichier(s), en {} s", applied.files.len(), started.elapsed().as_secs()));
             }
             Err(e) => {

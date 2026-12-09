@@ -19,6 +19,7 @@ mod jkr;
 mod patch;
 #[allow(dead_code)]
 mod pointer_tables;
+pub mod community;
 pub mod quest;
 pub mod scenario;
 
@@ -246,6 +247,8 @@ pub fn verify(client_dir: &Path, needle: &str) -> Vec<(String, Result<(usize, bo
 pub struct Applied {
     pub files: Vec<(String, usize)>,
     pub skipped: Vec<String>,
+    /// Cibles des traductions communautaires en attente (`community.rs`), appliquées avant le paquet.
+    pub community: usize,
 }
 
 /// Applique la traduction française en repartant des originaux.
@@ -257,6 +260,9 @@ pub fn apply(layout: &Layout, client_dir: &Path) -> Result<Applied, String> {
     ensure_backups(layout, client_dir)?;
     restore(layout, client_dir)?;
     let auto = auto_payload_file(layout);
-    let (results, skipped) = patch::apply_translations_with_fallback(&payload, Some(&auto), "fr", client_dir, true, true).map_err(|e| format!("{e:#}"))?;
-    Ok(Applied { files: results.into_iter().map(|r| (r.file, r.count)).collect(), skipped })
+    let (community, _) = community::load(&community::dir(layout))?;
+    let community_count = community::count_new(&community, &payload, "fr");
+    let (results, skipped) =
+        patch::apply_translations_with_fallback(&payload, Some(&community), Some(&auto), "fr", client_dir, true, true).map_err(|e| format!("{e:#}"))?;
+    Ok(Applied { files: results.into_iter().map(|r| (r.file, r.count)).collect(), skipped, community: community_count })
 }

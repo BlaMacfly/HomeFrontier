@@ -52,6 +52,14 @@ UserData/, Logs/, et le launcher copié en `HomeFrontier.exe`).
   Particularités de notre client (patch anglais) : `mhfdat.bin` est en JKR type 3 et son flux LZ s'arrête
   10 octets avant la taille annoncée (toléré jusqu'à 64 octets, `jkr::LZ_MAX_TRUNCATED_TAIL`) ; 4 sections de
   menus du paquet v0.3.0 (46 chaînes) manquent dans `headers.json` et sont ignorées.
+- Ordre des couches de traduction du client (`frontier_text::apply`) : **contributions communautaires en attente**
+  (`community.rs`, CSV `index,source,target` du dépôt MHFrontier-Translation copiés tels quels sous
+  `<racine>/Localization/translations-fr-communaute/<chemin du dépôt>`, figés par empreinte dans le manifeste,
+  composant `translation-fr-communaute`) > paquet officiel `translations-fr.json` > complément automatique
+  `translations-fr-auto.json`. Aujourd'hui : propositions n° 20 et 21 d'Oreloth (commit `9f3f5ab`, non fusionnées
+  au 2026-12-09) : corne de chasse (guide 17, tutoriel 4) et 175 noms d'objets, soit 196 chaînes ; vérifiées dans
+  `mhfdat.bin` (`--do translate-verify Felvine`). Quand une version du paquet les contiendra, retirer le composant
+  et le dossier. Pour une autre proposition : ajouter ses CSV au composant (chemin, URL brute au commit, SHA-256).
 - Quêtes du serveur (`frontier_text/quest.rs`) : 54 977 fichiers (9 170 quêtes × variantes jour/nuit et saison),
   JKR type 3, textes en japonais (8 par quête via la table pointée par `mp + 0x28`). `--do quest-inventory <tsv>`
   produit l'inventaire des textes uniques (14 223) ; `Localization/quetes-fr.tsv` (colonnes `source`, `fr`,
