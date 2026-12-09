@@ -24,6 +24,8 @@ trouvé ». Installation de test : `C:\Users\Marty\HomeFrontier`.*
 | 1.5 | **DXVK** activé | le jeu démarre ; fichier `Logs\mhf-iel-cli_d3d9.log` créé ; fluidité, Alt+Tab |
 | 1.6 | DXVK + limite à 60 images/s | jeu pas accéléré ni ralenti (animations, chronomètre) |
 | 1.7 | DXVK désactivé à nouveau | `Tools\mhf-iel\d3d9.dll` disparu, le jeu redémarre normalement |
+| 1.8 | **Fluidité** + DXVK, images/s à 0 | Inser : le compteur affiche plus de 30 images/s ; Pause coupe et remet le mod ; jeu ni accéléré ni ralenti ; noter scintillements ou objets qui sautent |
+| 1.9 | Fluidité sans DXVK | même chose avec le Direct3D de Windows (moins d'images attendues) ; en cas de souci : `Tools\mhf-iel\mhfz-fps.log` |
 
 ## 2. Textes du serveur
 

@@ -6,6 +6,10 @@
 //!   ensuite dans le dossier courant : un `d3d9.dll` posé dans `Client/` serait ignoré. Le dossier Capcom n'est
 //!   donc jamais touché. La copie n'est retirée que si c'est bien la nôtre (même empreinte).
 //! - Réglages DXVK (`UserData/dxvk.conf`, transmis par `DXVK_CONFIG_FILE`) : limiteur d'images.
+//! - Fluidité (option) : mhfz-plus (Sushii-dev, MIT, `Tools/mhfz-plus/d3d9.dll`), copié à la place de DXVK dans
+//!   `Tools/mhf-iel/`. Le jeu garde ses 30 calculs par seconde ; le mod dessine des images intermédiaires jusqu'à la
+//!   fréquence de l'écran. Il charge lui-même le Direct3D 9 de Windows, ou DXVK quand les deux options sont
+//!   actives (`d3d9_backend` de `mhfz-fps.ini`, à côté de la DLL ; ses autres réglages restent modifiables à la main).
 //! - Écran : section `[SCREEN]` de `Client/mhf.ini` (plein écran, résolutions), originale sauvegardée une fois.
 //! - Mise à l'échelle Windows : couche de compatibilité `HighDpiAware` pour le seul processus du jeu.
 //! - Diagnostic : D3DX9 (`d3dx9_43.dll`, absente d'un Windows neuf), polices japonaises, Vulkan pour DXVK.
@@ -21,7 +25,10 @@ use crate::paths::Layout;
 pub struct GameSettings {
     /// DirectX 9 traduit en Vulkan par DXVK.
     pub dxvk: bool,
-    /// Images par seconde au plus (DXVK seulement ; 0 : pas de limite).
+    /// Images intermédiaires de mhfz-plus (jeu fluide au-delà de 30 images par seconde).
+    pub high_fps: bool,
+    /// Avec la fluidité : images par seconde visées (0 : juste sous la fréquence de l'écran). Avec DXVK seul :
+    /// limite (0 : aucune).
     pub max_fps: u32,
     pub fullscreen: bool,
     /// Résolution du jeu (fenêtre et plein écran) ; 0 : réglage du client inchangé.
@@ -33,7 +40,7 @@ pub struct GameSettings {
 
 impl Default for GameSettings {
     fn default() -> Self {
-        GameSettings { dxvk: false, max_fps: 0, fullscreen: true, width: 0, height: 0, dpi_aware: false }
+        GameSettings { dxvk: false, high_fps: false, max_fps: 0, fullscreen: true, width: 0, height: 0, dpi_aware: false }
     }
 }
 
@@ -46,6 +53,18 @@ fn dxvk_source(layout: &Layout) -> PathBuf {
 fn dxvk_target(layout: &Layout) -> PathBuf {
     layout.mhf_iel_cli().with_file_name("d3d9.dll")
 }
+
+fn mhfz_dir(layout: &Layout) -> PathBuf {
+    layout.root.join("Tools").join("mhfz-plus")
+}
+
+/// Réglages de mhfz-plus : lus à côté de sa DLL, donc dans le dossier de mhf-iel-cli.
+fn mhfz_ini(layout: &Layout) -> PathBuf {
+    layout.mhf_iel_cli().with_file_name("mhfz-fps.ini")
+}
+
+/// DXVK vu depuis `Tools/mhf-iel` (chemin relatif : l'installation peut être déplacée).
+const MHFZ_DXVK_BACKEND: &str = r"..\dxvk\d3d9.dll";
 
 pub fn dxvk_config_file(layout: &Layout) -> PathBuf {
     layout.user_data().join("dxvk.conf")
@@ -92,6 +111,9 @@ pub fn diagnostics(layout: &Layout, client_dir: &Path, game: &GameSettings) -> V
         checks.push(Check { label: "DXVK installé (Tools/dxvk)", ok: dxvk_source(layout).is_file(), hint: "relancez Build/Get-Components.ps1" });
         checks.push(Check { label: "Vulkan 32 bits (vulkan-1.dll)", ok: system_dir().join("vulkan-1.dll").is_file(), hint: "mettez à jour le pilote de la carte graphique" });
     }
+    if game.high_fps {
+        checks.push(Check { label: "mhfz-plus installé (Tools/mhfz-plus)", ok: mhfz_dir(layout).join("d3d9.dll").is_file(), hint: "relancez Build/Get-Components.ps1" });
+    }
     checks
 }
 
@@ -127,22 +149,54 @@ fn ini_set(ini: &mut Vec<u8>, section: &str, key: &str, value: &str) {
 /// Prépare le lancement : DXVK posé ou retiré, dxvk.conf, mhf.ini. Renvoie les avertissements (non bloquants).
 pub fn apply(layout: &Layout, client_dir: &Path, game: &GameSettings) -> Result<Vec<String>, String> {
     let mut warnings = Vec::new();
-    let (src, dst) = (dxvk_source(layout), dxvk_target(layout));
-    if game.dxvk {
-        if src.is_file() {
-            if !dst.is_file() || !same_file(&src, &dst) {
-                std::fs::copy(&src, &dst).map_err(|e| format!("DXVK : {e}"))?;
-            }
-            let mut conf = String::from("# Écrit par le launcher HomeFrontier (onglet Jeu) ; modifié à chaque lancement.\n");
-            if game.max_fps > 0 {
-                conf.push_str(&format!("d3d9.maxFrameRate = {}\n", game.max_fps));
-            }
-            std::fs::write(dxvk_config_file(layout), conf).map_err(|e| format!("dxvk.conf : {e}"))?;
-        } else {
-            warnings.push(format!("DXVK demandé mais absent ({}) : DirectX 9 de Windows utilisé", src.display()));
+    let dst = dxvk_target(layout);
+    let dxvk_src = dxvk_source(layout);
+    let mhfz_src = mhfz_dir(layout).join("d3d9.dll");
+    let dxvk = game.dxvk && dxvk_src.is_file();
+    if game.dxvk && !dxvk {
+        warnings.push(format!("DXVK demandé mais absent ({}) : DirectX 9 de Windows utilisé", dxvk_src.display()));
+    }
+    let high_fps = game.high_fps && mhfz_src.is_file();
+    if game.high_fps && !high_fps {
+        warnings.push(format!("fluidité demandée mais mhfz-plus absent ({}) : jeu à 30 images/s", mhfz_src.display()));
+    }
+    // Le d3d9.dll à poser à côté de mhf-iel-cli : mhfz-plus (qui chargera DXVK s'il le faut), sinon DXVK, sinon rien.
+    let wanted = if high_fps { Some(&mhfz_src) } else if dxvk { Some(&dxvk_src) } else { None };
+    match wanted {
+        Some(src) if !dst.is_file() || !same_file(src, &dst) => {
+            std::fs::copy(src, &dst).map_err(|e| format!("{} : {e}", dst.display()))?;
         }
-    } else if dst.is_file() && src.is_file() && same_file(&src, &dst) {
-        std::fs::remove_file(&dst).map_err(|e| format!("DXVK : {e}"))?;
+        Some(_) => {}
+        // On ne retire qu'une copie à nous : un d3d9.dll inconnu (ReShade…) reste en place.
+        None if dst.is_file() && [&dxvk_src, &mhfz_src].iter().any(|s| s.is_file() && same_file(s, &dst)) => {
+            std::fs::remove_file(&dst).map_err(|e| format!("{} : {e}", dst.display()))?;
+        }
+        None => {}
+    }
+    if dxvk {
+        let mut conf = String::from("# Écrit par le launcher HomeFrontier (onglet Jeu) ; modifié à chaque lancement.\n");
+        // Avec la fluidité, c'est mhfz-plus qui règle la cadence : une limite DXVK brimerait ses images intermédiaires.
+        if game.max_fps > 0 && !high_fps {
+            conf.push_str(&format!("d3d9.maxFrameRate = {}\n", game.max_fps));
+        }
+        std::fs::write(dxvk_config_file(layout), conf).map_err(|e| format!("dxvk.conf : {e}"))?;
+    }
+    if high_fps {
+        let ini_path = mhfz_ini(layout);
+        let mut ini = match std::fs::read(&ini_path) {
+            Ok(ini) => ini,
+            Err(_) => {
+                // Premier lancement : réglages par défaut du mod, sans l'enregistreur de clips (400 Mo de mémoire
+                // vidéo, utile seulement pour les rapports de bug envoyés à son auteur).
+                let mut ini = std::fs::read(mhfz_dir(layout).join("mhfz-fps.ini")).unwrap_or_default();
+                ini_set(&mut ini, "fps", "retro", "0");
+                ini
+            }
+        };
+        ini_set(&mut ini, "fps", "enabled", "1");
+        ini_set(&mut ini, "fps", "target_fps", &game.max_fps.to_string());
+        ini_set(&mut ini, "fps", "d3d9_backend", if dxvk { MHFZ_DXVK_BACKEND } else { "" });
+        std::fs::write(&ini_path, ini).map_err(|e| format!("mhfz-fps.ini : {e}"))?;
     }
 
     let ini_path = client_dir.join("mhf.ini");

@@ -399,11 +399,16 @@ impl Orchestrator {
             }
         }
         self.log(format!(
-            "Affichage : {}{}, DXVK {}{}",
+            "Affichage : {}{}, DXVK {}{}, fluidité {}",
             if game.fullscreen { "plein écran" } else { "fenêtré" },
             if game.width > 0 { format!(" {}×{}", game.width, game.height) } else { String::new() },
             if game.dxvk { "activé" } else { "désactivé" },
-            if game.dxvk && game.max_fps > 0 { format!(" (limite {} i/s)", game.max_fps) } else { String::new() }
+            if game.dxvk && !game.high_fps && game.max_fps > 0 { format!(" (limite {} i/s)", game.max_fps) } else { String::new() },
+            match (game.high_fps, game.max_fps) {
+                (false, _) => "désactivée".to_string(),
+                (true, 0) => "activée (mhfz-plus, fréquence de l'écran)".to_string(),
+                (true, n) => format!("activée (mhfz-plus, {n} i/s)"),
+            }
         ));
         match client::launch(&self.layout, &client_dir, &self.settings.server, &auth, &ch, is_new, &crate::fixes::environment(&self.layout, game)) {
             Ok(child) => {

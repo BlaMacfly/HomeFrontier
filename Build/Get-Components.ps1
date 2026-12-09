@@ -73,3 +73,15 @@ $dxvkTop = "dxvk-$($manifest.components.dxvk.tag.TrimStart('v'))"
 if ($LASTEXITCODE -ne 0) { throw 'échec de l''extraction de DXVK' }
 Copy-Item (Join-Path $PSScriptRoot 'licences\LICENSE-DXVK.txt') $dxvkDir -Force
 Write-Host "DXVK $($manifest.components.dxvk.tag) installé dans $dxvkDir"
+
+# mhfz-plus (MIT) : seuls le d3d9.dll du mod, ses réglages par défaut et sa licence servent ; le launcher les copie
+# dans Tools/mhf-iel quand l'option « Fluidité » est active (DXVK, s'il est demandé, reste celui de Tools/dxvk).
+$mhfzZip = Get-Verified $manifest.components.'mhfz-plus'
+$mhfzDir = Join-Path $Root 'Tools\mhfz-plus'
+New-Item -ItemType Directory -Force $mhfzDir | Out-Null
+$mhfzTop = "MHFZ-Plus-$($manifest.components.'mhfz-plus'.tag.TrimStart('v'))"
+& $tar -xf $mhfzZip -C $mhfzDir --strip-components 3 "$mhfzTop/payload/fps/d3d9.dll" "$mhfzTop/payload/fps/mhfz-fps.ini"
+if ($LASTEXITCODE -ne 0) { throw 'échec de l''extraction de mhfz-plus' }
+& $tar -xf $mhfzZip -C $mhfzDir --strip-components 2 "$mhfzTop/payload/LICENSE.txt"
+if ($LASTEXITCODE -ne 0) { throw 'échec de l''extraction de la licence de mhfz-plus' }
+Write-Host "mhfz-plus $($manifest.components.'mhfz-plus'.tag) installé dans $mhfzDir"

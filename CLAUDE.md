@@ -103,6 +103,16 @@ UserData/, Logs/, et le launcher copié en `HomeFrontier.exe`).
   dans `UserData/Client-originaux/mhf.ini`. Diagnostic : `d3dx9_43.dll` (non redistribuée : renvoi vers
   l'installateur DirectX June 2010), polices japonaises, Vulkan 32 bits, chemin ASCII. Rien de tout cela n'est
   encore testé en jeu (sens de `FULLSCREEN_MODE` à confirmer).
+- Fluidité (`settings.game.high_fps`, depuis le 2026-12-09) : **mhfz-plus** v1.5.3 (Sushii-dev, MIT, beta ;
+  manifeste, `Get-Components.ps1` → `<racine>/Tools/mhfz-plus/` : `d3d9.dll`, `mhfz-fps.ini` par défaut,
+  `LICENSE.txt`). Proxy D3D9 qui dessine des images intermédiaires (le jeu garde 30 calculs/s). Copié à la place de
+  DXVK dans `Tools/mhf-iel/d3d9.dll` ; ses réglages `Tools/mhf-iel/mhfz-fps.ini` (créé au premier lancement depuis
+  le modèle, `retro=0`) ont `enabled`, `target_fps` (= `max_fps`, 0 = fréquence de l'écran) et `d3d9_backend`
+  (`..\dxvk\d3d9.dll` si DXVK est coché, vide sinon) réécrits à chaque lancement ; le reste est laissé à
+  l'utilisateur. Avec la fluidité, aucune limite DXVK n'est posée. Journal du mod : `Tools/mhf-iel/mhfz-fps.log`.
+  Son DXVK embarqué est identique au nôtre (même empreinte) : non repris. Pas de dépendance au nom de l'exe ;
+  seule son option `pad_triggers` cherche `keyconfig.cfg` à côté de l'exe (donc pas chez nous). Test des
+  combinaisons sans lancer le jeu : `HomeFrontier.exe --do game-fixes`.
 - Erupe 9.7.0 (Houmgaor, binaire officiel du manifeste, installé par `Get-Components.ps1`) replie lui-même les
   accents du français (é→e, œ→oe, «»→") : notre correctif de 9.4.1 est abandonné. Il apporte aussi les migrations
   0026-0028 (appliquées automatiquement, base de test passée en version 28 le 2026-12-09), la correction des

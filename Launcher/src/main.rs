@@ -59,6 +59,18 @@ fn main() -> eframe::Result {
                 let _ = tx.send(orchestrator::Command::RestoreOriginalText);
             }
             // Outil : --do quest-dump <tsv> <première quête> <dernière quête> (sans démarrer le serveur).
+            // Outil : --do game-fixes applique les réglages de l'onglet Jeu (DXVK, fluidité, mhf.ini) sans lancer le jeu.
+            (Some("game-fixes"), _, _) => {
+                let game = settings::Settings::load(&layout).game;
+                match fixes::apply(&layout, &layout.default_client_dir(), &game) {
+                    Ok(warnings) => {
+                        warnings.iter().for_each(|w| println!("Attention : {w}"));
+                        println!("Réglages du jeu appliqués : DXVK {}, fluidité {}, limite/cible {}", game.dxvk, game.high_fps, game.max_fps);
+                    }
+                    Err(e) => eprintln!("ERREUR : {e}"),
+                }
+                return Ok(());
+            }
             (Some("quest-dump"), Some(out), Some(from)) => {
                 let to = args.get(i + 4).and_then(|v| v.parse().ok()).unwrap_or(0);
                 let dir = layout.quest_bin().join("quests");

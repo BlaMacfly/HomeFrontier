@@ -439,13 +439,15 @@ impl App {
             });
             ui.checkbox(&mut draft.dpi_aware, t.game_dpi);
             section(ui, t.game_fixes);
+            ui.checkbox(&mut draft.high_fps, t.game_high_fps);
+            ui.small(t.game_high_fps_hint);
             ui.checkbox(&mut draft.dxvk, t.game_dxvk);
             ui.small(t.game_dxvk_hint);
-            ui.add_enabled_ui(draft.dxvk, |ui| {
+            ui.add_enabled_ui(draft.dxvk || draft.high_fps, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(t.game_max_fps);
                     ui.add(egui::DragValue::new(&mut draft.max_fps).range(0..=360));
-                    ui.small(t.game_max_fps_hint);
+                    ui.small(if draft.high_fps { t.game_target_fps_hint } else { t.game_max_fps_hint });
                 });
             });
         });

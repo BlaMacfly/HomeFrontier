@@ -62,6 +62,15 @@
       "url": "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-3.1.1.tar.gz",
       "sha256": "40565b4a724aadc4433fa4e010b4b23916d9b1f1baeee64e17186db94f54e608",
       "license": "zlib (Build/licences/LICENSE-DXVK.txt)"
+    },
+    "mhfz-plus": {
+      "role": "option « Fluidité » du launcher : d3d9.dll qui dessine des images intermédiaires (jeu toujours à 30 calculs/s) ; seuls payload/fps/d3d9.dll, payload/fps/mhfz-fps.ini et la licence sont gardés (ni ses patchs anglais, ni son application, ni son DXVK, identique au nôtre)",
+      "repo": "https://github.com/Sushii-dev/mhfz-plus",
+      "tag": "v1.5.3",
+      "commit": "75ef92f79b1d90c481a216161aff87e0bc382f95",
+      "url": "https://github.com/Sushii-dev/mhfz-plus/releases/download/v1.5.3/MHFZ-Plus-1.5.3.zip",
+      "sha256": "bf8da43f44d3b7dd71c5fbe95ed28a75cce34073cd09c332a358a4f5acf0a76a",
+      "license": "MIT"
     }
   }
 }
