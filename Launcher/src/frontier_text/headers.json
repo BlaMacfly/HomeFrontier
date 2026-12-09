@@ -322,6 +322,37 @@
         "entry_size": 16,
         "field_offset": 8
       }
+    },
+    "menu": {
+      "change_equip": {
+        "_comment": "Menu de changement d'équipement : liste de 7 pointeurs à 0x18EF00, correspondance vérifiée avec la séquence anglaise du client.",
+        "begin_pointer": "0x18EF00",
+        "literal_base": true,
+        "entry_count": 7,
+        "entry_size": 4,
+        "field_offset": 0
+      },
+      "item_box": {
+        "_comment": "Coffre : les 6 lignes traduites occupent les index 0, 1, 4, 5, 7 et 8 d'une liste de 9 commandes à 0x18EEC0.",
+        "begin_pointer": "0x18EEC0",
+        "literal_base": true,
+        "selected_entries": [0, 1, 4, 5, 7, 8]
+      },
+      "options": {
+        "_comment": "Menu des options : liste de 11 pointeurs à 0x17EE00, correspondance vérifiée avec la séquence anglaise du client.",
+        "begin_pointer": "0x17EE00",
+        "literal_base": true,
+        "entry_count": 11,
+        "entry_size": 4,
+        "field_offset": 0
+      },
+      "smith": {
+        "_comment": "Menu forge : table de 155 pointeurs au header 0x2D8. Les 22 premiers index correspondent aux entrées de translations/fr/pac/menu/smith.csv.",
+        "begin_pointer": "0x2D8",
+        "entry_count": 155,
+        "entry_size": 4,
+        "field_offset": 0
+      }
     }
   },
   "inf": {

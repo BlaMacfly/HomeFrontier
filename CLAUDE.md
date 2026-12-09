@@ -8,7 +8,8 @@ conventions). Projet distinct des serveurs Sylvania. Répondre en français.
 1. `Documentation/01-Audit.md` : composants retenus, problème d'encodage du français, plan par phases.
 
 ## Architecture
-- Serveur : **Erupe** (Go, MIT, dépôt `Mezeporta/Erupe` archivé le 2026-07-18, version figée v9.4.1).
+- Serveur : **Erupe** (Go, MIT) v9.7.0 du fork maintenu `Houmgaor/Erupe` (le dépôt `Mezeporta/Erupe` est archivé
+  depuis le 2026-07-18 ; passage à 9.7.0 le 2026-12-09).
   Ports locaux : PostgreSQL 5433, sign 53312, entrance 53310, channel 54001+, API HTTP 8080, tous sur 127.0.0.1.
 - Base : PostgreSQL portable (binaires zip EDB), données dans `UserData/Database`.
 - Lancement du client : **mhf-iel** (Rust nightly, cible `i686-pc-windows-msvc`, charge `mhfo-hd.dll`) appelé
@@ -102,19 +103,29 @@ UserData/, Logs/, et le launcher copié en `HomeFrontier.exe`).
   dans `UserData/Client-originaux/mhf.ini`. Diagnostic : `d3dx9_43.dll` (non redistribuée : renvoi vers
   l'installateur DirectX June 2010), polices japonaises, Vulkan 32 bits, chemin ASCII. Rien de tout cela n'est
   encore testé en jeu (sens de `FULLSCREEN_MODE` à confirmer).
-- Erupe recompilé (`Build/Build-Erupe.ps1`) : sources au commit `efec0e4` (tag v9.4.1) dans `Build/erupe-src`,
-  correctifs `Build/patches/erupe-*.patch` (aujourd'hui : `UTF8ToSJIS` et `PaddedString` replient les accents
-  — é→e, œ→oe, «»→" — au lieu de les supprimer ; 55 messages de `lang_fr.go` concernés), Go 1.27.3 portable dans
-  `Build/go` (archive go.dev, empreinte du manifeste, `GOTOOLCHAIN=local`). Binaire installé en
-  `Server/erupe/erupe-ce.exe`, officiel gardé en `erupe-ce-officiel.exe`. Le script ne peut pas être lancé
-  depuis Claude (`-ExecutionPolicy Bypass` refusé) : mêmes étapes à la main (`go test ./common/stringsupport/`,
-  `go build -o erupe-ce.exe`).
+- Erupe 9.7.0 (Houmgaor, binaire officiel du manifeste, installé par `Get-Components.ps1`) replie lui-même les
+  accents du français (é→e, œ→oe, «»→") : notre correctif de 9.4.1 est abandonné. Il apporte aussi les migrations
+  0026-0028 (appliquées automatiquement, base de test passée en version 28 le 2026-12-09), la correction des
+  sauvegardes abîmées par les récompenses Diva Defense, l'entrée dans la maison et les sessions fermées à la
+  déconnexion. La limite de 896 octets par quête (`questDataMaxLen`) est inchangée. Anciennes versions gardées dans
+  `Server/erupe/` : `erupe-ce-9.4.1-officiel.exe` et `erupe-ce-9.4.1-homefrontier.exe` ; base d'avant la migration :
+  `UserData/Sauvegardes/Database-2026-12-09-avant-erupe-9.7.0` (la migration est à sens unique).
+  `Build/Build-Erupe.ps1` (facultatif) recompile le commit du manifeste avec d'éventuels `Build/patches/erupe-*.patch`,
+  Go 1.27.3 portable dans `Build/go` ; il ne peut pas être lancé depuis Claude (`-ExecutionPolicy Bypass` refusé).
+  Sources locales : `Build/erupe-src` (remote `houmgaor`, tag v9.7.0).
 - Tests en jeu : `Documentation/03-Plan-de-tests.md`. Base sauvegardée avant tests :
   `UserData/Sauvegardes/Database-2026-10-28-avant-tests`.
 - Tests du launcher : `cargo test --release` (31 tests ; `hex` en dépendance de test pour ceux repris de
   mhf-outpost).
 
 ## Pièges connus
+- Liste du comptoir de quêtes : Erupe envoie chaque quête dans une entrée de 896 octets au plus
+  (`questDataMaxLen` ; 376 octets fixes en ZZ + les 8 textes) et **retire de la liste** celles qui dépassent
+  (« Invalid quest data length » dans erupe.log). Les 8 textes traduits doivent tenir dans 520 octets :
+  `quest::retext` raccourcit la description (lignes de fin + « ... »), sinon garde l'original. Constaté au premier
+  test en jeu (2026-10-28) : avant ce correctif, les quêtes traduites disparaissaient du comptoir.
+- Couverture du client : MHFrontier-Translation v0.3.0 traduit surtout `mhfdat` (objets, équipements,
+  compétences) ; menus, création de personnage et Hunter Navi restent en grande partie en anglais.
 - Mondes : le client filtre les rangs selon le `Type` de l'entrée. Un nouveau personnage est refusé
   (« Insufficient Hunter Rank ») sur un monde Normal (type 1) : garder un monde Newbie (type 3) en premier.
 - `/v2/login` ne liste pas un emplacement réservé par `POST /v2/characters` dont la création n'a pas été

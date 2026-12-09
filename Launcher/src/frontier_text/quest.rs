@@ -52,28 +52,85 @@ pub fn texts(data: &[u8]) -> Option<[String; 8]> {
     Some(out)
 }
 
+/// Place disponible pour les 8 textes d'une quête (zéros compris). Erupe envoie chaque quête de la liste du comptoir
+/// dans une entrée de 896 octets au plus (`questDataMaxLen`) : 22 octets d'en-tête, le corps de la quête (320 octets
+/// en ZZ), la table des 8 pointeurs (32), les textes, puis 2 octets. Une quête qui dépasse est retirée de la liste
+/// (« Invalid quest data length ») : le français, plus long que le japonais, doit tenir dans 520 octets.
+pub const TEXT_BUDGET: usize = 896 - (22 + 320 + 32 + 2);
+
+/// Comment une quête a été traduite.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Fit {
+    /// Textes traduits tels quels.
+    Full,
+    /// Description raccourcie (dernières lignes retirées) pour tenir dans `TEXT_BUDGET`.
+    Shortened,
+    /// Trop long même sans description : textes d'origine gardés pour que la quête reste dans la liste.
+    Original,
+}
+
+fn total_len(strings: &[Vec<u8>]) -> usize {
+    strings.iter().map(|s| s.len() + 1).sum()
+}
+
+/// Raccourcit une description encodée : retire des lignes à la fin et termine par « ... » jusqu'à `max` octets.
+fn shorten(desc: &[u8], max: usize) -> Option<Vec<u8>> {
+    let mut lines: Vec<&[u8]> = desc.split(|b| *b == b'\n').collect();
+    while lines.len() > 1 {
+        lines.pop();
+        let mut out = lines.join(&b'\n');
+        out.extend_from_slice(b"...");
+        if out.len() + 1 <= max {
+            return Some(out);
+        }
+    }
+    None
+}
+
 /// Remplace les textes d'une quête décompressée : chaque texte présent dans `translations` est ajouté en fin de
-/// fichier (encodé comme le jeu, accents repliés) et son pointeur réécrit. Renvoie le nombre de textes remplacés.
-pub fn retext(data: &mut Vec<u8>, translations: &HashMap<String, String>) -> usize {
-    let Some(table) = text_table(data) else { return 0 };
-    let originals = match texts(data) {
-        Some(t) => t,
-        None => return 0,
-    };
-    let mut replaced = 0;
+/// fichier (encodé comme le jeu, accents repliés) et son pointeur réécrit, dans la limite de `TEXT_BUDGET`.
+/// Renvoie le nombre de textes remplacés et la façon dont la quête a été ajustée.
+pub fn retext(data: &mut Vec<u8>, translations: &HashMap<String, String>) -> (usize, Fit) {
+    let Some(table) = text_table(data) else { return (0, Fit::Full) };
+    let Some(originals) = texts(data) else { return (0, Fit::Full) };
+    let raw: Vec<Vec<u8>> = (0..8)
+        .map(|i| {
+            let ptr = u32_at(data, table + i * 4).unwrap_or(0) as usize;
+            data.get(ptr..).and_then(|d| d.iter().position(|b| *b == 0).map(|n| d[..n].to_vec())).unwrap_or_default()
+        })
+        .collect();
+    let mut new = raw.clone();
+    let mut changed = [false; 8];
     for (i, original) in originals.iter().enumerate() {
-        let Some(fr) = translations.get(original).filter(|fr| !fr.is_empty() && *fr != original) else { continue };
+        if let Some(fr) = translations.get(original).filter(|fr| !fr.is_empty() && *fr != original) {
+            new[i] = super::patch::encode_for_game(fr);
+            changed[i] = true;
+        }
+    }
+    let mut fit = Fit::Full;
+    if total_len(&new) > TEXT_BUDGET.max(total_len(&raw)) {
+        let others = total_len(&new) - (new[7].len() + 1);
+        match TEXT_BUDGET.checked_sub(others).and_then(|room| shorten(&new[7], room)) {
+            Some(desc) if changed[7] => {
+                new[7] = desc;
+                fit = Fit::Shortened;
+            }
+            _ => return (0, Fit::Original),
+        }
+    }
+    let mut replaced = 0;
+    for i in (0..8).filter(|i| changed[*i]) {
         // Alignement sur 4 octets, comme les données d'origine.
         while data.len() % 4 != 0 {
             data.push(0);
         }
         let ptr = data.len() as u32;
-        data.extend_from_slice(&super::patch::encode_for_game(fr));
+        data.extend_from_slice(&new[i]);
         data.push(0);
         data[table + i * 4..table + i * 4 + 4].copy_from_slice(&ptr.to_le_bytes());
         replaced += 1;
     }
-    replaced
+    (replaced, fit)
 }
 
 fn unescape(s: &str) -> String {
@@ -118,13 +175,17 @@ pub struct QuestApplied {
     pub files: usize,
     pub changed: usize,
     pub texts: usize,
+    /// Quêtes dont la description a été raccourcie pour tenir dans la liste du comptoir.
+    pub shortened: usize,
+    /// Quêtes laissées en version d'origine (traduction trop longue même sans description).
+    pub kept_original: usize,
 }
 
 /// Applique les traductions à toutes les quêtes. On repart toujours de l'original (sauvegardé une seule fois dans
 /// `backup_dir` avant la première modification d'un fichier) ; les quêtes modifiées sont écrites décompressées.
 pub fn apply_dir(quest_dir: &Path, backup_dir: &Path, translations: &HashMap<String, String>) -> Result<QuestApplied, String> {
     std::fs::create_dir_all(backup_dir).map_err(|e| e.to_string())?;
-    let mut result = QuestApplied { files: 0, changed: 0, texts: 0 };
+    let mut result = QuestApplied { files: 0, changed: 0, texts: 0, shortened: 0, kept_original: 0 };
     let entries = std::fs::read_dir(quest_dir).map_err(|e| format!("{}: {e}", quest_dir.display()))?;
     for entry in entries.flatten() {
         let path = entry.path();
@@ -136,7 +197,12 @@ pub fn apply_dir(quest_dir: &Path, backup_dir: &Path, translations: &HashMap<Str
         let backup = backup_dir.join(&name);
         let source = if backup.is_file() { backup.clone() } else { path.clone() };
         let Ok(mut data) = load(&source) else { continue };
-        let n = retext(&mut data, translations);
+        let (n, fit) = retext(&mut data, translations);
+        match fit {
+            Fit::Shortened => result.shortened += 1,
+            Fit::Original => result.kept_original += 1,
+            Fit::Full => {}
+        }
         if n == 0 {
             // Plus rien à traduire dans ce fichier : on remet l'original s'il avait été modifié.
             if backup.is_file() {
@@ -238,4 +304,22 @@ pub fn write_inventory_tsv(inv: &Inventory, out: &Path, field_names: &[&str]) ->
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     std::fs::write(out, text).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{shorten, TEXT_BUDGET};
+
+    #[test]
+    fn budget_matches_erupe_limit() {
+        assert_eq!(TEXT_BUDGET, 520);
+    }
+
+    #[test]
+    fn shorten_drops_last_lines() {
+        let desc = b"ligne une\nligne deux\nligne trois";
+        assert_eq!(shorten(desc, 24).unwrap(), b"ligne une\nligne deux...");
+        assert_eq!(shorten(desc, 14).unwrap(), b"ligne une...");
+        assert!(shorten(desc, 5).is_none());
+    }
 }

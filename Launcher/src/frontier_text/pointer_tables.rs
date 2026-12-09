@@ -75,6 +75,8 @@ pub enum Mode {
         field_offsets: Vec<u32>,
         literal_base: bool,
     },
+    /// Selected slots from a literal or pointer-based flat pointer array.
+    SelectedPointerArray { indices: Vec<u32>, literal_base: bool },
     /// `quest_table` — multi-level category table (mhfinf.bin).
     QuestTable {
         count_base_pointer: u32,
@@ -123,6 +125,25 @@ pub fn lookup(xpath: &str) -> Result<SectionConfig> {
             .ok_or_else(|| anyhow!("xpath '{xpath}' not found in headers.json (at '{part}')"))?;
     }
     parse_config(xpath, node)
+}
+
+/// Liste toutes les sections de chaînes réellement déclarées dans `headers.json`.
+pub fn section_paths() -> Result<Vec<String>> {
+    fn walk(node: &Value, prefix: &str, out: &mut Vec<String>) {
+        let Some(object) = node.as_object() else { return };
+        if object.contains_key("begin_pointer") {
+            out.push(prefix.to_string());
+            return;
+        }
+        for (key, value) in object {
+            if key.starts_with('_') { continue; }
+            let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}/{key}") };
+            walk(value, &path, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(root()?, "", &mut out);
+    Ok(out)
 }
 
 fn parse_hex(v: &Value, field: &str) -> Result<u32> {
@@ -238,6 +259,11 @@ fn parse_config(xpath: &str, node: &Value) -> Result<SectionConfig> {
                 .get("grouped_entries")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false),
+        }
+    } else if let Some(indices) = obj.get("selected_entries").and_then(|v| v.as_array()) {
+        Mode::SelectedPointerArray {
+            indices: indices.iter().map(|v| v.as_u64().unwrap_or(u64::MAX) as u32).collect(),
+            literal_base: obj.get("literal_base").and_then(|v| v.as_bool()).unwrap_or(false),
         }
     } else if obj.contains_key("entry_count") {
         Mode::StructStrided {
@@ -412,6 +438,20 @@ pub fn extract(data: &[u8], cfg: &SectionConfig) -> Result<Vec<EntryOffsets>> {
                 read_u32(data, cfg.begin_pointer)?
             };
             read_struct_strided(data, base, *entry_count, *entry_size, field_offsets)
+        }
+        Mode::SelectedPointerArray { indices, literal_base } => {
+            let base = if *literal_base { cfg.begin_pointer } else { read_u32(data, cfg.begin_pointer)? };
+            let mut out = Vec::with_capacity(indices.len());
+            for &index in indices {
+                let slot = base.checked_add(index.checked_mul(4).ok_or_else(|| anyhow!("selected pointer index overflow"))?)
+                    .ok_or_else(|| anyhow!("selected pointer slot overflow"))?;
+                let pointer = read_u32(data, slot)?;
+                if pointer == 0 || pointer as usize >= data.len() {
+                    bail!("selected pointer {index} at {slot:#x} is null or out of bounds ({pointer:#x})");
+                }
+                out.push(EntryOffsets { offsets: vec![slot] });
+            }
+            Ok(out)
         }
         Mode::QuestTable {
             count_base_pointer,

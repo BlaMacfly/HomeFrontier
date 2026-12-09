@@ -1,4 +1,5 @@
-﻿# Compile Erupe v9.4.1 avec les correctifs HomeFrontier (Build/patches/*.patch) et l'installe dans
+﻿# Facultatif : recompile Erupe (dépôt et commit du manifeste) avec les correctifs HomeFrontier éventuels
+# (Build/patches/erupe-*.patch ; aucun aujourd'hui, 9.7.0 replie lui-même les accents) et l'installe dans
 # <Root>/Server/erupe/erupe-ce.exe. Le binaire officiel est gardé une fois sous erupe-ce-officiel.exe.
 #   powershell -ExecutionPolicy Bypass -File Build\Build-Erupe.ps1 [-Root <dossier d'installation>]
 # Go (archive officielle go.dev, empreinte du manifeste) est décompressé dans Build/go, sans installation système.
@@ -36,9 +37,12 @@ if (-not (Test-Path (Join-Path $src '.git'))) {
     & git clone --quiet $erupe.repo $src
     if ($LASTEXITCODE -ne 0) { throw 'échec du clonage d''Erupe' }
 }
+# Le clone peut venir d'un autre dépôt (Mezeporta avant le passage au fork Houmgaor) : on récupère le tag voulu.
+& git -C $src fetch --quiet $erupe.repo "refs/tags/$($erupe.tag):refs/tags/$($erupe.tag)"
+if ($LASTEXITCODE -ne 0) { throw "tag $($erupe.tag) introuvable sur $($erupe.repo)" }
 & git -C $src checkout --quiet --force $erupe.commit
 if ($LASTEXITCODE -ne 0) { throw "commit $($erupe.commit) introuvable" }
-foreach ($patch in Get-ChildItem (Join-Path $PSScriptRoot 'patches') -Filter 'erupe-*.patch') {
+foreach ($patch in Get-ChildItem (Join-Path $PSScriptRoot 'patches') -Filter 'erupe-*.patch' -ErrorAction SilentlyContinue) {
     & git -C $src apply --whitespace=nowarn $patch.FullName
     if ($LASTEXITCODE -ne 0) { throw "correctif non applicable : $($patch.Name)" }
     Write-Host "Correctif appliqué : $($patch.Name)"

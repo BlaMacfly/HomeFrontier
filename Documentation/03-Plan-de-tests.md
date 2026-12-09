@@ -8,7 +8,8 @@ trouvé ». Installation de test : `C:\Users\Marty\HomeFrontier`.*
 - Base sauvegardée : `UserData\Sauvegardes\Database-2026-10-28-avant-tests` (copie vérifiée identique). Pour revenir
   en arrière : launcher fermé, remplacer `UserData\Database` par cette copie.
 - Lancer `HomeFrontier.exe`, onglet **Jouer** → démarrer le serveur. Il charge les quêtes et scénarios traduits ainsi
-  qu'Erupe recompilé (accents repliés). Le binaire d'origine reste dans `Server\erupe\erupe-ce-officiel.exe`.
+  qu'Erupe 9.7.0 (fork Houmgaor, accents repliés). Les binaires 9.4.1 restent dans `Server\erupe\` et la base
+  d'avant la migration dans `UserData\Sauvegardes\Database-2026-12-09-avant-erupe-9.7.0`.
 - Onglet **Jeu** → « Vérifications » : tout doit être vert.
 - En cas de souci : `Logs\launcher.log`, `Logs\erupe.log`, `Logs\mhf-iel.log` (et `Logs\*d3d9.log` avec DXVK).
 

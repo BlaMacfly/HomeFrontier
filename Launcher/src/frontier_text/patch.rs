@@ -36,7 +36,7 @@
 //! output.
 
 use anyhow::{bail, Context, Result};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::ecd;
@@ -250,11 +250,57 @@ pub fn apply_translations(
     compress: bool,
     encrypt: bool,
 ) -> Result<(Vec<ApplyResult>, Vec<String>)> {
+    apply_translations_with_fallback(json_path, None, lang, game_dir, compress, encrypt)
+}
+
+/// Apply generated translations only where the primary, reviewed payload has no translation.
+pub fn apply_translations_with_fallback(
+    json_path: &Path,
+    fallback_json_path: Option<&Path>,
+    lang: &str,
+    game_dir: &Path,
+    compress: bool,
+    encrypt: bool,
+) -> Result<(Vec<ApplyResult>, Vec<String>)> {
     let mut skipped = Vec::new();
     let json_data = std::fs::read_to_string(json_path)
         .with_context(|| format!("failed to read {}", json_path.display()))?;
-    let root: serde_json::Value =
+    let mut root: serde_json::Value =
         serde_json::from_str(&json_data).context("failed to parse translation JSON")?;
+
+    if let Some(fallback_path) = fallback_json_path.filter(|p| p.is_file()) {
+        let data = std::fs::read_to_string(fallback_path)
+            .with_context(|| format!("failed to read {}", fallback_path.display()))?;
+        let fallback: serde_json::Value = serde_json::from_str(&data)
+            .with_context(|| format!("failed to parse {}", fallback_path.display()))?;
+        let fallback_lang = fallback.get(lang).and_then(|v| v.as_object())
+            .ok_or_else(|| anyhow::anyhow!("language '{}' not found in fallback translation JSON", lang))?;
+        let primary_lang = root.get_mut(lang).and_then(|v| v.as_object_mut())
+            .ok_or_else(|| anyhow::anyhow!("language '{}' not found in translation JSON", lang))?;
+        for (xpath, generated_entries) in fallback_lang {
+            let primary_entries = primary_lang.entry(xpath.clone())
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+                .as_array_mut()
+                .ok_or_else(|| anyhow::anyhow!("translation section '{}' is not an array", xpath))?;
+            let mut reviewed = HashSet::new();
+            for entry in primary_entries.iter() {
+                let target = entry.get("target").and_then(|v| v.as_str()).unwrap_or("");
+                let source = entry.get("source").and_then(|v| v.as_str()).unwrap_or("");
+                if !target.is_empty() && target != source {
+                    if let Some(i) = entry_index(entry) { reviewed.insert(i); }
+                }
+            }
+            if let Some(generated_entries) = generated_entries.as_array() {
+                for entry in generated_entries {
+                    let target = entry.get("target").and_then(|v| v.as_str()).unwrap_or("");
+                    if target.is_empty() { continue; }
+                    if let Some(i) = entry_index(entry) {
+                        if reviewed.insert(i) { primary_entries.push(entry.clone()); }
+                    }
+                }
+            }
+        }
+    }
 
     let lang_obj = root
         .get(lang)
@@ -363,6 +409,14 @@ pub fn apply_translations(
     }
 
     Ok((results, skipped))
+}
+
+fn entry_index(entry: &serde_json::Value) -> Option<usize> {
+    match entry.get("index")? {
+        serde_json::Value::String(s) => s.parse::<usize>().ok(),
+        serde_json::Value::Number(n) => n.as_u64().map(|u| u as usize),
+        _ => None,
+    }
 }
 
 /// Rebuild one section in `data` in-place: appends a fresh contiguous

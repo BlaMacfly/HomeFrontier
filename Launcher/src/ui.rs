@@ -127,6 +127,9 @@ impl App {
     pub fn new(cc: &eframe::CreationContext, layout: Layout, shared: SharedRef, tx: Sender<Command>, quit_after: Option<u64>, start_tab: Option<String>) -> App {
         cc.egui_ctx.set_visuals(egui::Visuals::dark());
         install_fonts(&cc.egui_ctx);
+        if let Ok(mut state) = shared.lock() {
+            state.ui_context = Some(cc.egui_ctx.clone());
+        }
         let optional = layout.optional_components();
         let settings = crate::settings::Settings::load(&layout);
         let (account_name, lang) = (settings.last_account, settings.ui_language);
@@ -564,10 +567,14 @@ impl eframe::App for App {
             // La fenêtre se ferme ; main() attend l'arrêt des services par l'orchestrateur.
             self.closing = true;
         }
-        let (state, busy, log, session, accounts, settings, translation, quests, scenarios) = {
+        let (state, busy, log, session, accounts, settings, translation, quests, scenarios, shutdown_requested) = {
             let sh = self.shared.lock().unwrap_or_else(|e| e.into_inner());
-            (sh.state.clone().unwrap_or(State::Stopped), sh.busy, sh.log.clone(), sh.session.clone(), sh.accounts.clone(), sh.settings.clone(), sh.translation.clone(), sh.quests, sh.scenarios)
+            (sh.state.clone().unwrap_or(State::Stopped), sh.busy, sh.log.clone(), sh.session.clone(), sh.accounts.clone(), sh.settings.clone(), sh.translation.clone(), sh.quests, sh.scenarios, sh.shutdown_requested)
         };
+        if shutdown_requested {
+            self.closing = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         // Réglages enregistrés par l'orchestrateur : le brouillon de l'onglet Serveur repart de ceux-ci.
         if self.tab != Tab::Server {
             self.server_draft = None;

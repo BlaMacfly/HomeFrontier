@@ -7,6 +7,7 @@ mod credentials;
 mod db;
 mod fixes;
 mod frontier_text;
+mod hotkey;
 mod i18n;
 mod orchestrator;
 mod paths;
@@ -34,6 +35,7 @@ fn main() -> eframe::Result {
         }
     };
     let (shared, tx, orchestrator_thread) = orchestrator::spawn(layout.clone());
+    let (hotkey_running, hotkey_thread) = hotkey::start(shared.clone(), tx.clone(), layout.launcher_log());
 
     // Options de test (Tests/) : --start démarre les services, --quit-after N ferme après N secondes,
     // --do acccreate <compte> <mot de passe> crée un compte une fois le serveur prêt,
@@ -88,6 +90,23 @@ fn main() -> eframe::Result {
             (Some("translate-verify"), Some(text), _) => {
                 let _ = tx.send(orchestrator::Command::VerifyTranslation(text.clone()));
             }
+            (Some("client-inventory"), Some(out), _) => {
+                let inventory = match frontier_text::client_inventory(&layout, &layout.default_client_dir()) {
+                    Ok(inventory) => inventory,
+                    Err(e) => { eprintln!("ERREUR : {e}"); return Ok(()); }
+                };
+                let json = match serde_json::to_vec_pretty(&inventory) {
+                    Ok(json) => json,
+                    Err(e) => { eprintln!("ERREUR : {e}"); return Ok(()); }
+                };
+                if let Err(e) = std::fs::write(out, json) {
+                    eprintln!("ERREUR : {e}");
+                    return Ok(());
+                }
+                let count: usize = inventory.values().map(Vec::len).sum();
+                println!("{count} chaînes inventoriées dans {out}");
+                return Ok(());
+            }
             (Some("play"), Some(u), Some(p)) => {
                 let _ = tx.send(orchestrator::Command::Login { user: u.clone(), pass: p.clone() });
                 let character = args.get(i + 4).and_then(|c| c.parse().ok());
@@ -112,6 +131,8 @@ fn main() -> eframe::Result {
     );
     // Fermeture : l'orchestrateur arrête Erupe puis PostgreSQL ; on attend qu'il ait fini.
     let _ = tx.send(orchestrator::Command::Shutdown);
+    hotkey_running.store(false, std::sync::atomic::Ordering::Relaxed);
+    let _ = hotkey_thread.join();
     // Large : une traduction des quêtes en cours (plusieurs minutes) doit pouvoir se terminer.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(900);
     while !orchestrator_thread.is_finished() && std::time::Instant::now() < deadline {

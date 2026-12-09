@@ -117,7 +117,9 @@ pub fn launch(
 pub fn exit_text(code: Option<i32>) -> String {
     match code {
         Some(0) => "jeu fermé".into(),
-        Some(1) => "arguments refusés par mhf-iel-cli".into(),
+        // 1 : arguments refusés par mhf-iel-cli (message dans Logs/mhf-iel.log), ou le jeu lui-même qui se ferme
+        // ainsi (journal vide), par exemple après la perte du serveur.
+        Some(1) => "le jeu s'est fermé avec le code 1 (si Logs/mhf-iel.log est vide : fermeture par le jeu, souvent après une perte de connexion au serveur)".into(),
         Some(2) => "configuration de lancement introuvable".into(),
         Some(3) => "configuration de lancement illisible (voir Logs/mhf-iel.log)".into(),
         Some(4) => "le moteur du jeu n'a pas pu être chargé (voir Logs/mhf-iel.log)".into(),

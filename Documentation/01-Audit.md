@@ -13,7 +13,7 @@ quêtes.
 
 | Rôle | Composant | État vérifié le 2026-10-27 |
 |---|---|---|
-| Serveur de jeu | [Mezeporta/Erupe](https://github.com/Mezeporta/Erupe) v9.4.1 (Go, MIT) — ex-ZeruLight | dépôt **archivé le 2026-07-18** ; binaire Windows dans la release, SHA-256 figé dans `Build/manifest.json` |
+| Serveur de jeu | [Houmgaor/Erupe](https://github.com/Houmgaor/Erupe) v9.7.0 (Go, MIT), fork maintenu de Mezeporta/Erupe (ex-ZeruLight) | Mezeporta **archivé le 2026-07-18** ; passage au fork le 2026-12-09 ; binaire Windows de la release, SHA-256 figé dans `Build/manifest.json` |
 | Base de données | PostgreSQL portable (zip « binaries » EDB) | Erupe applique lui-même ses migrations au démarrage ; version à figer |
 | Données serveur | `bin/quests`, `bin/scenarios`, `bin/events`, `rengoku_data.bin` | données Capcom, fournies par l'utilisateur ; sans elles le client plante |
 | Lancement du client | [rockisch/mhf-iel](https://github.com/rockisch/mhf-iel) (Rust, MIT) ou le « boot stub » de [Mogapedia/mhf-outpost](https://github.com/Mogapedia/mhf-outpost) (Rust, MIT) | charge `mhfo-hd.dll` sans `mhf.exe`, `mhl.dll`, Internet Explorer ni GameGuard ; **32 bits obligatoire** |
@@ -113,8 +113,8 @@ les DLL de remplacement (DXVK) vont dans ce dossier, jamais dans celui du client
 | 0 | Audit, squelette du projet (fait : `Launcher/` compile) | oui |
 | 1 | PostgreSQL portable + Erupe pilotés par le launcher, création de compte par l'API, arrêt propre — **fait le 2026-10-27** (PostgreSQL 17.11, Erupe v9.4.1, premier démarrage et redémarrage testés, aucun processus orphelin) | oui |
 | 2 | Lancement du client via boot stub 32 bits, entrée en jeu — **fait le 2026-10-27** : mhf-iel-cli compilé, sélection du monde, création de personnage et sauvegarde vérifiées en jeu ; quêtes installées. Ajouts : plusieurs comptes, serveur local/distant, ports réglables | non |
-| 2b | Compatibilité 2026 : FrontierFixes (DXVK, D3DX9, limiteur, résolution, DPI, polices, chemin ASCII) — **intégré au launcher le 2026-10-28** (onglet Jeu), à tester en jeu | non |
-| 3 | Traduction client : application de MHFrontier-Translation (repli des accents), mesure de couverture — **appliquée le 2026-10-28** : 63 218 chaînes (mhfdat 62 789, mhfpac 304, mhfsqd 125), relecture et restauration vérifiées ; 46 chaînes de menus en attente d'un `headers.json` à jour ; à contrôler en jeu | non |
+| 2b | Compatibilité 2026 : FrontierFixes (DXVK, D3DX9, limiteur, résolution, DPI, polices, chemin ASCII) — **intégré au launcher le 2026-10-28** ; DXVK 3.1.1 et limite de 60 i/s appliqués à l'installation de test le 2026-10-29 ; à contrôler en jeu | non |
+| 3 | Traduction client : tables, chaînes automatiques hors ligne, images et répliques Partnyaa — **en cours le 2026-10-29** : 63 264 traductions communautaires ; menus change_equip/item_box/options/smith pris en charge ; génération NLLB des 175 792 cellules françaises vides des 81 CSV puis application au client de test | non |
 | 4 | Traduction serveur : Erupe patché (repli), `Language: fr`, quêtes/scénarios en français — **fait le 2026-10-28** : quêtes (14 223 textes, traduction automatique hors ligne NLLB, 54 967 fichiers), scénarios (8 415 textes dont 5 580 répliques de scripts compressés, 145 216 fichiers), Erupe recompilé avec repli des accents (`Build/Build-Erupe.ps1`) ; à contrôler en jeu (`03-Plan-de-tests.md`) | non |
 | 5 | Accents : recherche de la police, table de glyphes commune client/serveur | non |
 | 6 | Fonctions HomeCraft : sauvegardes, réparation, réglages (multiplicateurs de gameplay pour le solo), package portable | oui |
@@ -137,11 +137,69 @@ client ZZ et avec Erupe), à prendre en compte avant de viser le niveau 3.
 
 ## Risques
 
-- **Erupe archivé** : plus de correctifs en amont. On fige v9.4.1 et on garde nos patchs dans `Build/erupe-patches`.
+- **Erupe archivé** : le dépôt Mezeporta ne reçoit plus de correctifs ; le fork Houmgaor/Erupe (releases jusqu'à 9.7.0
+  le 2026-12-05) a pris le relais et intègre déjà notre repli des accents. Mettre à jour = changer le manifeste,
+  sauvegarder la base (migrations à sens unique), tester le cycle complet.
 - **Solo** : MHF est conçu pour le multijoueur et n'a pas de compagnons IA comparables aux PartyBots. Compensation
   par les réglages de gameplay d'Erupe (`config.reference.json` : multiplicateurs, cours activés par défaut).
 - **Antivirus** : `mhf.exe` et les boot stubs sont souvent signalés par Windows Defender (mentionné par mhf-outpost).
 - **Légal** : client et fichiers de quêtes sont des œuvres Capcom ; jamais inclus dans un livrable ni un dépôt.
+
+## Reprise de l'audit client — 2026-10-29
+
+L'installation ASCII `C:\Users\Marty\HomeFrontier\Client` est maintenant disponible. Elle contient les neuf
+fichiers `dat/mhf*.bin` pris en charge, les archives d'images `*.txb`, `mhfo-hd.dll` et le reste des données
+client. Les originaux des neuf fichiers traités sont présents dans `UserData/Client-originaux/dat/` ; l'analyse
+ci-dessous est en lecture seule.
+
+- Le paquet contient **46 chaînes réparties sur quatre sections de menus** :
+  `pac/menu/change_equip` (7), `pac/menu/item_box` (6), `pac/menu/options` (11) et `pac/menu/smith` (22).
+  Elles sont toutes prises en charge dans `headers.json`, y compris la table forge de 155 pointeurs au header
+  `0x2D8` (seuls ses 22 premiers index figurent dans le paquet). Les structures des trois autres menus ont été
+  confirmées sur le client de test ; les CSV concordent avec les index extraits.
+- `mhfnav.bin` (4 243 octets) n'a pas de section de texte dans le parseur. La documentation de
+  FrontierTextHandler décrit ce fichier comme des tables numériques et indique qu'un balayage n'y a trouvé
+  aucune chaîne lisible : ce n'est donc pas une omission de traduction connue.
+- Les fichiers `*.txb` sont des conteneurs d'images PNG, parfois enveloppés en ECD. Le texte qui serait peint
+  dans les images ne sera pas couvert par les tables de chaînes ; il faut d'abord inventorier visuellement
+  les images et repérer celles contenant effectivement du texte.
+- Le paquet officiel v0.3.0 comporte 81 CSV français : **239 056 lignes**, dont **63 264 cibles françaises
+  déjà remplies** et **175 792 cellules vides**. L'inventaire du client ZZ extrait **239 189 positions** dans les
+  81 sections : la table forge (`pac/menu/smith`) a 155 entrées, alors que le CSV n'en couvre que 22. Les
+  **133 positions supplémentaires** sont jointes au complément automatique hors ligne NLLB-200, en cours de
+  génération avec les cellules vides. Le launcher applique le résultat après le paquet officiel, qui reste
+  prioritaire. Les suggestions automatiques sont signalées pour relecture.
+- La référence FTH répertorie également `mhfmfd.bin` (37 répliques du mini-jeu Partnyaa) et des sections
+  supplémentaires dans `mhfdat.bin`/`mhfpac.bin` que `headers.json` ne décrit pas. Elles restent à inventorier
+  et à porter : les 81 CSV ne couvrent donc pas toutes les chaînes visibles. Le fichier `nav` reste non textuel
+  selon cette référence. Les images `.txb` peuvent contenir du texte dessiné ; leur inventaire et celui des
+  autres ressources visuelles restent à faire. La DLL ne sera modifiée qu'après preuve qu'elle contient du texte
+  affiché.
+- Un `XBOX Synthetic Gamepad Bus` apparaît dans les périphériques Windows, mais aucun des quatre emplacements
+  XInput ne signale de manette connectée au contrôle du 29 octobre 2026. La configuration du jeu propose la
+  vibration et les icônes de commandes, sans table de remappage dans `mhf.ini`. Le fonctionnement réel et la
+  correspondance des touches d'une manette moderne restent donc à vérifier avec une manette effectivement
+  connectée.
+- L'aperçu visuel des `*.txb` a extrait **160 PNG** dans 17 des 18 conteneurs. Il confirme des caractères
+  japonais dessinés dans les cartes (`map.txb`) et dans plusieurs affiches / annonces (`others00.txb`). Ces
+  textes d'image ne sont pas encore traduits. `my_garden.txb`, enveloppé en ECD, a aussi été décodé : ses deux
+  images sont des icônes sans texte.
+- Le jeu charge `mhfo-hd.dll` dans `mhf-iel-cli.exe` et l'interface ne peut voir sa propre fermeture de fenêtre
+  qu'en arrière-plan. La fermeture standard de la fenêtre n'intercepte donc pas Alt+F4 lorsque le jeu garde le
+  premier plan. Un observateur clavier global, actif uniquement pendant `Playing`, envoie maintenant l'arrêt à
+  l'orchestrateur et ferme le launcher ; la nouvelle version est installée dans HomeFrontier. Le comportement
+  doit encore être confirmé en jeu.
+- Deux améliorations graphiques sont appliquées dans `C:\Users\Marty\HomeFrontier` : DXVK 3.1.1 32 bits,
+  chargé à côté du boot stub, et limite à 60 images/s. Le client utilise Direct3D 9 ; `vulkaninfo` en 32 bits
+  énumère le pilote AMD Radeon RX 7900 XT. Le réglage de limite correspond à `d3d9.maxFrameRate`. Ces options se désactivent dans l'onglet
+  Jeu ; l'effet visuel et les performances restent à observer en jeu.
+
+**Suite :** terminer la génération et l'application des 175 792 cellules vides et des 133 entrées de forge,
+traduire les textes dessinés dans les cartes et annonces, puis inspecter `my_garden.txb`. La référence FTH consultée décrit `mhfmfd.bin`
+comme des données de coordonnées et de flottants, sans texte extractible ; le balayage des chaînes terminées
+par zéro dans le fichier ZZ local n'a trouvé aucun texte japonais valide. Contrôler en jeu les chaînes restantes,
+les textes tronqués et les limites d'accents, puis répéter le contrôle des commandes avec une manette XInput
+moderne connectée.
 
 ## Sources
 
@@ -150,6 +208,11 @@ client ZZ et avec Erupe), à prendre en compte avant de viser le niveau 3.
 - https://github.com/Mogapedia/mhf-outpost
 - https://github.com/Mogapedia/MHFrontier-Translation (README, CHANGELOG, `scripts/build_bins.py`)
 - https://github.com/Blizz127/Monster-Hunter-Frontier-PC-English-Translation
+- https://github.com/Houmgaor/FrontierTextHandler/blob/main/docs/game-files.md (référence actuelle des tables, modes et couverture)
+- https://github.com/doitsujin/dxvk/releases (version DXVK épinglée et notes de version)
+- https://github.com/doitsujin/dxvk/blob/master/dxvk.conf (limiteur D3D9 et simulation liée à la fréquence d'images)
+- https://github.com/Mogapedia/MHFrontier-Translation/blob/main/scripts/build_bins.py (assemblage des sections CSV en fichiers `mhf*.bin`)
+- https://mogapedia.github.io/MHFrontier-Translation/ (statistiques de couverture communautaire, dernière actualisation affichée le 2026-09-28)
 - https://github.com/mhvuze/ReFrontier
 - https://www.houmgaor.com/monster-hunter-frontier/translating-monster-hunter-frontier/
 - https://www.postgresql.org/download/windows/

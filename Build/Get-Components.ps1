@@ -13,17 +13,18 @@ New-Item -ItemType Directory -Force $cache | Out-Null
 
 function Get-Verified($component) {
     $file = Join-Path $cache ([IO.Path]::GetFileName($component.url))
-    if (-not (Test-Path $file)) {
-        Write-Host "Téléchargement de $($component.url)"
-        & curl.exe -sSL -o $file $component.url
-        if ($LASTEXITCODE -ne 0) { throw "échec du téléchargement : $($component.url)" }
-    }
-    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
-    if ($hash -ne $component.sha256) {
+    # Une archive en cache d'une version précédente (même nom de fichier, autre empreinte) est retéléchargée une fois.
+    foreach ($attempt in 1, 2) {
+        if (-not (Test-Path $file)) {
+            Write-Host "Téléchargement de $($component.url)"
+            & curl.exe -sSL -o $file $component.url
+            if ($LASTEXITCODE -ne 0) { throw "échec du téléchargement : $($component.url)" }
+        }
+        $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+        if ($hash -eq $component.sha256) { return $file }
         Remove-Item $file
-        throw "empreinte inattendue pour $file : $hash (attendu $($component.sha256))"
     }
-    return $file
+    throw "empreinte inattendue pour $file : $hash (attendu $($component.sha256))"
 }
 
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'

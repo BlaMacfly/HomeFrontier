@@ -80,6 +80,10 @@ pub struct Shared {
     pub quests: (usize, bool),
     /// Scénarios du serveur traduits (nombre de fichiers) et présence d'un fichier de traductions.
     pub scenarios: (usize, bool),
+    /// Alt+F4 a été intercepté globalement (même si le jeu a le premier plan).
+    pub shutdown_requested: bool,
+    /// Contexte egui partagé pour fermer la fenêtre depuis le crochet clavier système.
+    pub ui_context: Option<eframe::egui::Context>,
 }
 
 pub type SharedRef = Arc<Mutex<Shared>>;
@@ -466,6 +470,14 @@ impl Orchestrator {
         match frontier_text::quest::apply_dir(&self.layout.quest_bin().join("quests"), &frontier_text::quest_backup_dir(&self.layout), &translations) {
             Ok(r) => {
                 self.log(format!("Quêtes traduites : {} fichier(s) modifié(s) sur {}, {} texte(s) remplacé(s), en {} s", r.changed, r.files, r.texts, started.elapsed().as_secs()));
+                if r.shortened + r.kept_original > 0 {
+                    self.log(format!(
+                        "  limite de la liste du comptoir ({} octets de texte par quête) : {} description(s) raccourcie(s), {} quête(s) laissée(s) en version d'origine",
+                        frontier_text::quest::TEXT_BUDGET,
+                        r.shortened,
+                        r.kept_original
+                    ));
+                }
                 if self.erupe.is_some() {
                     self.log("Redémarrez le serveur pour qu'Erupe recharge les quêtes");
                 }

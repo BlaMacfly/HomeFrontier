@@ -29,6 +29,53 @@ use crate::paths::Layout;
 /// Fichiers texte du client touchés par la traduction (correspondance des préfixes de `patch.rs`).
 pub const TEXT_FILES: [&str; 9] = ["mhfdat.bin", "mhfpac.bin", "mhfinf.bin", "mhfjmp.bin", "mhfnav.bin", "mhfgao.bin", "mhfsqd.bin", "mhfrcc.bin", "mhfmsx.bin"];
 
+#[derive(serde::Serialize)]
+pub struct ClientInventoryRow {
+    pub index: String,
+    pub source: String,
+}
+
+/// Extrait toutes les chaînes des tables connues, en repartant des sauvegardes d'origine.
+/// Les groupes de plusieurs pointeurs sont réunis par `{j}`, comme dans le paquet communautaire.
+pub fn client_inventory(layout: &Layout, client_dir: &Path) -> Result<std::collections::BTreeMap<String, Vec<ClientInventoryRow>>, String> {
+    use std::collections::BTreeMap;
+    let backups = backup_dir(layout);
+    let mut inventory = BTreeMap::new();
+    for xpath in pointer_tables::section_paths().map_err(|e| format!("tables de chaînes : {e:#}"))? {
+        let prefix = xpath.split('/').next().unwrap_or("");
+        let file = match prefix {
+            "dat" => "mhfdat.bin", "pac" => "mhfpac.bin", "inf" => "mhfinf.bin",
+            "jmp" => "mhfjmp.bin", "nav" => "mhfnav.bin", "gao" => "mhfgao.bin",
+            "sqd" => "mhfsqd.bin", "rcc" => "mhfrcc.bin", "msx" => "mhfmsx.bin",
+            _ => continue,
+        };
+        let source_path = if backups.join(file).is_file() { backups.join(file) } else { client_dir.join("dat").join(file) };
+        let raw = std::fs::read(&source_path).map_err(|e| format!("lecture de {} : {e}", source_path.display()))?;
+        let decrypted = if ecd::is_ecd(&raw) { ecd::decode_ecd(&raw).map_err(|e| format!("ECD {} : {e:#}", source_path.display()))? } else { raw };
+        let data = if jkr::is_jkr(&decrypted) { jkr::decompress_jkr(&decrypted).map_err(|e| format!("JKR {} : {e:#}", source_path.display()))? } else { decrypted };
+        let cfg = pointer_tables::lookup(&xpath).map_err(|e| format!("table {xpath} : {e:#}"))?;
+        let entries = pointer_tables::extract(&data, &cfg).map_err(|e| format!("extraction {xpath} : {e:#}"))?;
+        let mut rows = Vec::with_capacity(entries.len());
+        for (index, entry) in entries.iter().enumerate() {
+            let mut parts = Vec::with_capacity(entry.offsets.len());
+            for &slot in &entry.offsets {
+                let at = slot as usize;
+                if at.checked_add(4).filter(|end| *end <= data.len()).is_none() {
+                    return Err(format!("{xpath}[{index}] : pointeur {slot:#x} hors fichier"));
+                }
+                let ptr = u32::from_le_bytes(data[at..at + 4].try_into().unwrap()) as usize;
+                if ptr >= data.len() { return Err(format!("{xpath}[{index}] : chaîne {ptr:#x} hors fichier")); }
+                let end = data[ptr..].iter().position(|b| *b == 0).map(|n| ptr + n).unwrap_or(data.len());
+                let (text, _, _) = encoding_rs::SHIFT_JIS.decode(&data[ptr..end]);
+                parts.push(text.into_owned());
+            }
+            rows.push(ClientInventoryRow { index: index.to_string(), source: parts.join("{j}") });
+        }
+        inventory.insert(xpath, rows);
+    }
+    Ok(inventory)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Status {
     /// Fichiers d'origine (aucune sauvegarde, ou client identique à la sauvegarde).
@@ -45,6 +92,11 @@ fn backup_dir(layout: &Layout) -> PathBuf {
 
 pub fn payload_file(layout: &Layout) -> PathBuf {
     layout.root.join("Localization").join("translations-fr.json")
+}
+
+/// Complément automatique hors ligne ; les entrées du paquet principal gardent la priorité.
+pub fn auto_payload_file(layout: &Layout) -> PathBuf {
+    layout.root.join("Localization").join("translations-fr-auto.json")
 }
 
 /// Traductions des textes de quêtes (TSV produit par `--do quest-inventory`, colonne `fr` remplie).
@@ -204,6 +256,7 @@ pub fn apply(layout: &Layout, client_dir: &Path) -> Result<Applied, String> {
     }
     ensure_backups(layout, client_dir)?;
     restore(layout, client_dir)?;
-    let (results, skipped) = patch::apply_translations(&payload, "fr", client_dir, true, true).map_err(|e| format!("{e:#}"))?;
+    let auto = auto_payload_file(layout);
+    let (results, skipped) = patch::apply_translations_with_fallback(&payload, Some(&auto), "fr", client_dir, true, true).map_err(|e| format!("{e:#}"))?;
     Ok(Applied { files: results.into_iter().map(|r| (r.file, r.count)).collect(), skipped })
 }

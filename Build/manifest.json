@@ -2,15 +2,15 @@
   "_comment": "Composants tiers figés (URL, version, empreinte). Mettre à jour = changer ce fichier, re-vérifier, re-tester.",
   "components": {
     "erupe": {
-      "role": "serveur de jeu MHF (Go, MIT) — dépôt archivé le 2026-07-18, dernière version",
-      "repo": "https://github.com/Mezeporta/Erupe",
-      "tag": "v9.4.1",
-      "commit": "efec0e4793d74daef5d75a6796d158c1ee1e7fd0",
-      "tag_object": "9604df995f981d2aac7c27bd6b21e58ddd0a2732",
-      "url": "https://github.com/Mezeporta/Erupe/releases/download/v9.4.1/erupe-Windows-amd64.zip",
-      "sha256": "7fdaa485e753801cdec191fc3bb588c72366cfb2b2d12c2d1f14ff820c9d9d28",
+      "role": "serveur de jeu MHF (Go, MIT) — fork maintenu de Mezeporta/Erupe (archivé le 2026-07-18)",
+      "repo": "https://github.com/Houmgaor/Erupe",
+      "tag": "v9.7.0",
+      "commit": "14a65371b7426efb89f01245f2b38c9566e1f631",
+      "tag_object": "cbc2dcefb821f89899fc5409391a6b73e4800984",
+      "url": "https://github.com/Houmgaor/Erupe/releases/download/v9.7.0/erupe-Windows-amd64.zip",
+      "sha256": "a88aa26b1f8cbd3a0d37820aeb2959742d07a82ef0ea9599a4c689cc6bb2de41",
       "license": "MIT",
-      "note": "le zip officiel fournit configurations et binaire de référence ; Build/Build-Erupe.ps1 recompile ce commit avec Build/patches/erupe-*.patch (repli des accents du français) et remplace erupe-ce.exe"
+      "note": "binaire officiel utilisé tel quel : 9.7.0 replie lui-même les accents (é→e), ce que faisait notre ancien correctif de 9.4.1. Build/Build-Erupe.ps1 reste disponible pour recompiler ce commit avec d'éventuels Build/patches/erupe-*.patch (aucun aujourd'hui)"
     },
     "go": {
       "role": "compilation d'Erupe patché (Build/Build-Erupe.ps1) ; archive officielle décompressée dans Build/go, aucune installation système",
@@ -32,6 +32,14 @@
       "commit": "3b20de8af75cb3e9cd941a2d0e101930a0672c58",
       "url": "https://github.com/Mogapedia/MHFrontier-Translation/releases/download/v0.3.0/translations-fr.json.gz",
       "sha256": "5748d5a128112a7f070a2413586f85cae5ab8cba106fb71881a9552c0b3d88a9",
+      "license": "GPL-3.0"
+    },
+    "translation-fr-source": {
+      "role": "sources CSV complètes du dictionnaire français MHFrontier-Translation ; outil hors ligne d'auto-traduction, jamais intégrées à l'exécutable",
+      "repo": "https://github.com/Mogapedia/MHFrontier-Translation",
+      "commit": "3b20de8af75cb3e9cd941a2d0e101930a0672c58",
+      "url": "https://github.com/Mogapedia/MHFrontier-Translation/archive/3b20de8af75cb3e9cd941a2d0e101930a0672c58.zip",
+      "sha256": "8433a484bea9d10201e937490eef8a0228f6faefc7de893802f1d7bb1c7cf384",
       "license": "GPL-3.0"
     },
     "mhf-outpost": {
